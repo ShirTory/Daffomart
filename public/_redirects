@@ -1,0 +1,8 @@
+/admin    /admin.html   200
+/admin/   /admin.html   200
+/products/:slug   /product.html?slug=:slug   200
+/products   /products.html   200
+/cart   /cart.html   200
+/orders   /orders.html   200
+/track   /track.html   200
+/wishlist   /wishlist.html   200

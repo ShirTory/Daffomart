@@ -1,0 +1,29 @@
+rules_version = '2';
+// Firebase Console -> Firestore Database -> Rules -> paste this -> Publish.  Replace YOUR_ADMIN_EMAIL with your admin login email.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function admin() { return request.auth != null && request.auth.token.email in ['YOUR_ADMIN_EMAIL']; }
+    function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    match /settings/{id} { allow read: if true; allow write: if admin(); }
+    match /products/{id} {
+      allow read: if resource.data.active == true || admin();
+      allow create, delete: if admin();
+      allow update: if admin() || only(['stock', 'sold', 'variants', 'updatedAt']);   // lets checkout reduce stock
+    }
+    match /{c}/{id} {   // categories, banners, offers, zones, payment_methods: public only when active
+      allow read: if (c in ['categories', 'banners', 'offers', 'zones', 'payment_methods'] && resource.data.active == true) || admin();
+      allow write: if admin();
+    }
+    match /orders/{id} {
+      allow get: if true;            // the order id contains phone + order number, so only the owner can open it
+      allow list, delete: if admin();
+      allow create: if request.resource.data.status == 'pending';
+      allow update: if admin() || (resource.data.status == 'pending' && request.resource.data.status == 'cancelled'
+                      && only(['status', 'updatedAt', 'stockRestored']) && request.time < resource.data.createdTs + duration.value(120, 's'));
+    }
+    match /phoneIdx/{phone} { allow get: if true; allow list: if admin(); allow create, update: if request.resource.data.keys().hasOnly(['nos']); }
+    match /idem/{key} { allow get, create: if true; }
+    match /{other=**} { allow read, write: if admin(); }   // costs, customers, stocklogs, audit_logs, riders ...
+  }
+}
